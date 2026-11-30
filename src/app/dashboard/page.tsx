@@ -32,6 +32,14 @@ function DashboardContent() {
   const searchParams = useSearchParams();
   const highlightedOrderNumber = searchParams.get('newOrder');
 
+  const [currentUser, setCurrentUser] = useState<{ name: string; email: string; company?: string; phone?: string; role: string }>({
+    name: 'Alex Mercer',
+    email: 'customer@digitalheroes.co.in',
+    company: 'Peak Athletic Club',
+    phone: '+44 7700 900123',
+    role: 'customer',
+  });
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedProofOrder, setSelectedProofOrder] = useState<Order | null>(null);
@@ -42,9 +50,37 @@ function DashboardContent() {
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const fetchCustomerOrders = async () => {
+  useEffect(() => {
+    // Load logged in user session
+    const sessionStr = localStorage.getItem('dh_user_session');
+    let activeUser = {
+      name: 'Alex Mercer',
+      email: 'customer@digitalheroes.co.in',
+      company: 'Peak Athletic Club',
+      phone: '+44 7700 900123',
+      role: 'customer',
+    };
+
+    if (sessionStr) {
+      try {
+        const parsed = JSON.parse(sessionStr);
+        if (parsed.email) {
+          activeUser = {
+            ...activeUser,
+            ...parsed,
+          };
+        }
+      } catch (e) {}
+    }
+
+    setCurrentUser(activeUser);
+    fetchCustomerOrders(activeUser.email);
+  }, [highlightedOrderNumber]);
+
+  const fetchCustomerOrders = async (userEmail: string) => {
     try {
-      const res = await fetch('/api/orders?customerId=usr-customer-01');
+      setLoading(true);
+      const res = await fetch(`/api/orders?customerEmail=${encodeURIComponent(userEmail)}`);
       if (res.ok) {
         const data: Order[] = await res.json();
         setOrders(data);
@@ -53,10 +89,12 @@ function DashboardContent() {
         if (highlightedOrderNumber) {
           const match = data.find(o => o.orderNumber === highlightedOrderNumber);
           if (match) setSelectedProofOrder(match);
-        } else if (data.length > 0 && !selectedProofOrder) {
+        } else if (data.length > 0) {
           // Default to the first order that is pending proof approval or first in list
           const pending = data.find(o => o.proof?.status === 'pending_approval') || data[0];
           setSelectedProofOrder(pending);
+        } else {
+          setSelectedProofOrder(null);
         }
       }
     } catch (err) {
@@ -65,10 +103,6 @@ function DashboardContent() {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchCustomerOrders();
-  }, [highlightedOrderNumber]);
 
   // Handle Proof Approval (§ 08 Approval Gate)
   const handleApproveProof = async (orderId: string) => {
@@ -79,8 +113,8 @@ function DashboardContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'approve',
-          actorName: 'Alex Mercer',
-          actorEmail: 'customer@digitalheroes.co.in',
+          actorName: currentUser.name,
+          actorEmail: currentUser.email,
           actorRole: 'customer',
           notes: 'Customer signed off digital proof. Ready for production floor.',
         }),
@@ -93,7 +127,7 @@ function DashboardContent() {
       setTimeout(() => setSuccessMessage(null), 5000);
 
       // Refresh orders
-      await fetchCustomerOrders();
+      await fetchCustomerOrders(currentUser.email);
       if (selectedProofOrder?.id === orderId) {
         setSelectedProofOrder(result.order);
       }
@@ -114,7 +148,7 @@ function DashboardContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'request_revision',
-          actorName: 'Alex Mercer',
+          actorName: currentUser.name,
           customerNotes: revisionNotes,
         }),
       });
@@ -127,7 +161,7 @@ function DashboardContent() {
       setSuccessMessage('Revision submitted! New proof version generated.');
       setTimeout(() => setSuccessMessage(null), 5000);
 
-      await fetchCustomerOrders();
+      await fetchCustomerOrders(currentUser.email);
       setSelectedProofOrder(result.order);
     } catch (err: any) {
       alert(err.message);
@@ -150,7 +184,7 @@ function DashboardContent() {
       setSuccessMessage(`1-Click Reorder Success! Order #${newOrder.orderNumber} created from saved artwork.`);
       setTimeout(() => setSuccessMessage(null), 5000);
 
-      await fetchCustomerOrders();
+      await fetchCustomerOrders(currentUser.email);
       setSelectedProofOrder(newOrder);
     } catch (err: any) {
       alert(err.message);
@@ -219,7 +253,7 @@ Digital Heroes Ltd • VAT Reg: GB 2026-981-44
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h1 className="text-2xl font-bold text-white">Alex Mercer</h1>
+              <h1 className="text-2xl font-bold text-white">{currentUser.name}</h1>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                 Verified Customer
               </span>
@@ -227,17 +261,17 @@ Digital Heroes Ltd • VAT Reg: GB 2026-981-44
             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 mt-1 font-mono">
               <span className="flex items-center space-x-1">
                 <Building className="w-3.5 h-3.5 text-slate-500" />
-                <span>Peak Athletic Club</span>
+                <span>{currentUser.company || 'Direct Client'}</span>
               </span>
               <span>•</span>
               <span className="flex items-center space-x-1">
                 <Mail className="w-3.5 h-3.5 text-slate-500" />
-                <span>customer@digitalheroes.co.in</span>
+                <span>{currentUser.email}</span>
               </span>
               <span>•</span>
               <span className="flex items-center space-x-1">
                 <Phone className="w-3.5 h-3.5 text-slate-500" />
-                <span>+44 7700 900123</span>
+                <span>{currentUser.phone || '+44 7700 900123'}</span>
               </span>
             </div>
           </div>
@@ -427,7 +461,21 @@ Digital Heroes Ltd • VAT Reg: GB 2026-981-44
         {loading ? (
           <div className="text-center py-10 font-mono text-xs text-slate-500">Loading order records...</div>
         ) : orders.length === 0 ? (
-          <div className="text-center py-10 text-slate-500 text-xs">No orders placed yet.</div>
+          <div className="p-10 bg-industrial-950 rounded-xl border border-industrial-800 text-center space-y-3 font-mono">
+            <div className="text-slate-200 font-bold text-sm">Welcome, {currentUser.name}!</div>
+            <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+              You have not placed any custom print orders under this account yet. Configure any of our 6 divisions to build artwork and generate your first digital proof.
+            </p>
+            <div className="pt-2">
+              <Link
+                href="/configure/race-numbers"
+                className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-xs font-medium transition shadow-md shadow-terracotta-500/20 active:scale-95"
+              >
+                <span>Configure Your First Job</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
         ) : (
           <div className="space-y-4">
             {orders.map((ord) => {
