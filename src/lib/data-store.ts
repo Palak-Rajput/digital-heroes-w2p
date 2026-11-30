@@ -358,11 +358,15 @@ let ordersStore: Order[] = [
 ];
 
 export const DataStore = {
-  getOrders(customerId?: string, options?: { search?: string; stage?: OrderStage; division?: ProductDivisionId }): Order[] {
+  getOrders(customerId?: string, options?: { search?: string; stage?: OrderStage; division?: ProductDivisionId; customerEmail?: string }): Order[] {
     let list = [...ordersStore];
 
     if (customerId) {
       list = list.filter(o => o.customerId === customerId);
+    }
+
+    if (options?.customerEmail) {
+      list = list.filter(o => o.customerEmail.toLowerCase() === options.customerEmail?.toLowerCase());
     }
 
     if (options?.stage) {
