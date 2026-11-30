@@ -67,11 +67,24 @@ function ConfigureContent() {
     try {
       const selectedMaterial = division.allowedMaterials.find(m => m.id === selectedMaterialId) || division.allowedMaterials[0];
 
+      let activeUser = {
+        name: 'Alex Mercer',
+        email: 'customer@digitalheroes.co.in',
+        company: 'Peak Athletic Club',
+      };
+      const sessionStr = typeof window !== 'undefined' ? localStorage.getItem('dh_user_session') : null;
+      if (sessionStr) {
+        try {
+          const parsed = JSON.parse(sessionStr);
+          if (parsed.email) activeUser = parsed;
+        } catch (e) {}
+      }
+
       const orderPayload = {
-        customerId: 'usr-customer-01',
-        customerName: 'Alex Mercer',
-        customerEmail: 'customer@digitalheroes.co.in',
-        customerCompany: 'Peak Athletic Club',
+        customerId: `usr-${activeUser.email.replace(/[^a-zA-Z0-9]/g, '_')}`,
+        customerName: activeUser.name,
+        customerEmail: activeUser.email,
+        customerCompany: activeUser.company || 'Direct Client',
         subtotal: pricing.subtotal,
         taxTotal: pricing.taxVatAmount,
         grandTotal: pricing.totalWithTax,
