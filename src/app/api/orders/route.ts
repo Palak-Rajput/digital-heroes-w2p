@@ -5,11 +5,12 @@ import { OrderStage, ProductDivisionId } from '@/types';
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const customerId = searchParams.get('customerId') || undefined;
+  const customerEmail = searchParams.get('customerEmail') || undefined;
   const stage = (searchParams.get('stage') as OrderStage) || undefined;
   const division = (searchParams.get('division') as ProductDivisionId) || undefined;
   const search = searchParams.get('search') || undefined;
 
-  const orders = DataStore.getOrders(customerId, { stage, division, search });
+  const orders = DataStore.getOrders(customerId, { stage, division, search, customerEmail });
   return NextResponse.json(orders);
 }
 
